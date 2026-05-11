@@ -3,6 +3,7 @@ class Board:
         self.board = self.generate_initial_board()
         self.current_player = "black"
         self.winner = None
+        self._mid_jump_position = None
 
     def generate_initial_board(self):
         board = [[None] * 8 for _ in range(8)]
@@ -38,6 +39,10 @@ class Board:
             return False
 
         if self.board[end_row][end_col] is not None:
+            return False
+
+        # During a multi-jump only the piece that just jumped may move
+        if self._mid_jump_position is not None and start != self._mid_jump_position:
             return False
 
         row_diff = end_row - start_row
@@ -82,10 +87,8 @@ class Board:
         if piece is None:
             return False
         targets = ("w", "wK") if self.current_player == "black" else ("b", "bK")
-        # All four diagonals: kings check all, regular pieces only their forward direction
         dirs = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
         for dr, dc in dirs:
-            # Regular pieces skip their backward direction
             if piece == "b" and dr < 0:
                 continue
             if piece == "w" and dr > 0:
@@ -117,7 +120,12 @@ class Board:
 
         self._handle_king_promotion(to_position)
         self._handle_winner()
-        self.current_player = "white" if self.current_player == "black" else "black"
+
+        if is_capture and self._can_piece_capture(end_row, end_col):
+            self._mid_jump_position = to_position
+        else:
+            self._mid_jump_position = None
+            self.current_player = "white" if self.current_player == "black" else "black"
 
     def _handle_king_promotion(self, end):
         end_row, end_col = end
