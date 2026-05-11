@@ -43,8 +43,10 @@ class Board:
         row_diff = end_row - start_row
         col_diff = end_col - start_col
 
-        # Simple one-square diagonal
+        # Simple one-square diagonal — only legal when no capture is available
         if abs(row_diff) == 1 and abs(col_diff) == 1:
+            if self.can_capture_opponent():
+                return False
             if piece == "b" and row_diff < 0:
                 return False
             if piece == "w" and row_diff > 0:
@@ -65,6 +67,36 @@ class Board:
             if self.current_player == "white" and mid_piece in ("b", "bK"):
                 return True
 
+        return False
+
+    def can_capture_opponent(self):
+        own = ("b", "bK") if self.current_player == "black" else ("w", "wK")
+        for row in range(8):
+            for col in range(8):
+                if self.board[row][col] in own and self._can_piece_capture(row, col):
+                    return True
+        return False
+
+    def _can_piece_capture(self, row, col):
+        piece = self.board[row][col]
+        if piece is None:
+            return False
+        targets = ("w", "wK") if self.current_player == "black" else ("b", "bK")
+        # All four diagonals: kings check all, regular pieces only their forward direction
+        dirs = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
+        for dr, dc in dirs:
+            # Regular pieces skip their backward direction
+            if piece == "b" and dr < 0:
+                continue
+            if piece == "w" and dr > 0:
+                continue
+            r1, c1 = row + dr, col + dc
+            r2, c2 = row + 2 * dr, col + 2 * dc
+            if (0 <= r1 < 8 and 0 <= c1 < 8
+                    and 0 <= r2 < 8 and 0 <= c2 < 8
+                    and self.board[r1][c1] in targets
+                    and self.board[r2][c2] is None):
+                return True
         return False
 
     def move(self, from_position, to_position):
