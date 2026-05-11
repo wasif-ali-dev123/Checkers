@@ -1,3 +1,10 @@
+from src.pieces import (
+    BLACK, WHITE, BOARD_SIZE,
+    directions, player_pieces, opponent_pieces,
+    is_on_board, promotion_row, promote,
+)
+
+
 class Board:
     def __init__(self):
         self.board = self.generate_initial_board()
@@ -6,13 +13,13 @@ class Board:
         self._mid_jump_position = None
 
     def generate_initial_board(self):
-        board = [[None] * 8 for _ in range(8)]
+        board = [[None] * BOARD_SIZE for _ in range(BOARD_SIZE)]
         for row in range(3):
-            for col in range(0 if row % 2 == 0 else 1, 8, 2):
-                board[row][col] = "b"
-        for row in range(5, 8):
-            for col in range(0 if row % 2 == 0 else 1, 8, 2):
-                board[row][col] = "w"
+            for col in range(0 if row % 2 == 0 else 1, BOARD_SIZE, 2):
+                board[row][col] = BLACK
+        for row in range(5, BOARD_SIZE):
+            for col in range(0 if row % 2 == 0 else 1, BOARD_SIZE, 2):
+                board[row][col] = WHITE
         return board
 
     def get_piece_at(self, position):
@@ -28,56 +35,40 @@ class Board:
         start_row, start_col = start
         end_row, end_col = end
 
-        if not (0 <= start_row < 8 and 0 <= start_col < 8
-                and 0 <= end_row < 8 and 0 <= end_col < 8):
+        if not (is_on_board(start_row, start_col) and is_on_board(end_row, end_col)):
             return False
 
         piece = self.board[start_row][start_col]
-        if self.current_player == "black" and piece not in ("b", "bK"):
-            return False
-        if self.current_player == "white" and piece not in ("w", "wK"):
+        if piece not in player_pieces(self.current_player):
             return False
 
         if self.board[end_row][end_col] is not None:
             return False
 
-        # During a multi-jump only the piece that just jumped may move
         if self._mid_jump_position is not None and start != self._mid_jump_position:
             return False
 
         row_diff = end_row - start_row
         col_diff = end_col - start_col
 
-        # Simple one-square diagonal — only legal when no capture is available
-        if abs(row_diff) == 1 and abs(col_diff) == 1:
-            if self.can_capture_opponent():
-                return False
-            if piece == "b" and row_diff < 0:
-                return False
-            if piece == "w" and row_diff > 0:
-                return False
-            return True
+        if abs(row_diff) not in (1, 2) or abs(col_diff) != abs(row_diff):
+            return False
 
-        # Two-square capture jump
-        if abs(row_diff) == 2 and abs(col_diff) == 2:
-            if piece == "b" and row_diff < 0:
-                return False
-            if piece == "w" and row_diff > 0:
-                return False
-            mid_row = (start_row + end_row) // 2
-            mid_col = (start_col + end_col) // 2
-            mid_piece = self.board[mid_row][mid_col]
-            if self.current_player == "black" and mid_piece in ("w", "wK"):
-                return True
-            if self.current_player == "white" and mid_piece in ("b", "bK"):
-                return True
+        move_dir = (row_diff // abs(row_diff), col_diff // abs(col_diff))
+        if move_dir not in directions(piece):
+            return False
 
-        return False
+        if abs(row_diff) == 1:
+            return not self.can_capture_opponent()
+
+        mid_row = (start_row + end_row) // 2
+        mid_col = (start_col + end_col) // 2
+        return self.board[mid_row][mid_col] in opponent_pieces(self.current_player)
 
     def can_capture_opponent(self):
-        own = ("b", "bK") if self.current_player == "black" else ("w", "wK")
-        for row in range(8):
-            for col in range(8):
+        own = player_pieces(self.current_player)
+        for row in range(BOARD_SIZE):
+            for col in range(BOARD_SIZE):
                 if self.board[row][col] in own and self._can_piece_capture(row, col):
                     return True
         return False
@@ -86,17 +77,11 @@ class Board:
         piece = self.board[row][col]
         if piece is None:
             return False
-        targets = ("w", "wK") if self.current_player == "black" else ("b", "bK")
-        dirs = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
-        for dr, dc in dirs:
-            if piece == "b" and dr < 0:
-                continue
-            if piece == "w" and dr > 0:
-                continue
+        targets = opponent_pieces(self.current_player)
+        for dr, dc in directions(piece):
             r1, c1 = row + dr, col + dc
             r2, c2 = row + 2 * dr, col + 2 * dc
-            if (0 <= r1 < 8 and 0 <= c1 < 8
-                    and 0 <= r2 < 8 and 0 <= c2 < 8
+            if (is_on_board(r1, c1) and is_on_board(r2, c2)
                     and self.board[r1][c1] in targets
                     and self.board[r2][c2] is None):
                 return True
@@ -130,14 +115,13 @@ class Board:
     def _handle_king_promotion(self, end):
         end_row, end_col = end
         piece = self.board[end_row][end_col]
-        if piece == "b" and end_row == 7:
-            self.board[end_row][end_col] = "bK"
-        elif piece == "w" and end_row == 0:
-            self.board[end_row][end_col] = "wK"
+        promo = promotion_row(piece)
+        if promo is not None and end_row == promo:
+            self.board[end_row][end_col] = promote(piece)
 
     def _handle_winner(self):
         cells = [c for row in self.board for c in row if c is not None]
-        if not any(c in ("b", "bK") for c in cells):
+        if not any(c in player_pieces("black") for c in cells):
             self.winner = "white"
-        elif not any(c in ("w", "wK") for c in cells):
+        elif not any(c in player_pieces("white") for c in cells):
             self.winner = "black"
