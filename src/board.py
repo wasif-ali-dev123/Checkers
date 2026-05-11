@@ -43,15 +43,29 @@ class Board:
         row_diff = end_row - start_row
         col_diff = end_col - start_col
 
-        if abs(row_diff) != 1 or abs(col_diff) != 1:
-            return False
+        # Simple one-square diagonal
+        if abs(row_diff) == 1 and abs(col_diff) == 1:
+            if piece == "b" and row_diff < 0:
+                return False
+            if piece == "w" and row_diff > 0:
+                return False
+            return True
 
-        if piece == "b" and row_diff < 0:
-            return False
-        if piece == "w" and row_diff > 0:
-            return False
+        # Two-square capture jump
+        if abs(row_diff) == 2 and abs(col_diff) == 2:
+            if piece == "b" and row_diff < 0:
+                return False
+            if piece == "w" and row_diff > 0:
+                return False
+            mid_row = (start_row + end_row) // 2
+            mid_col = (start_col + end_col) // 2
+            mid_piece = self.board[mid_row][mid_col]
+            if self.current_player == "black" and mid_piece in ("w", "wK"):
+                return True
+            if self.current_player == "white" and mid_piece in ("b", "bK"):
+                return True
 
-        return True
+        return False
 
     def move(self, from_position, to_position):
         if not self.is_valid_move(from_position, to_position):
@@ -59,7 +73,14 @@ class Board:
 
         start_row, start_col = from_position
         end_row, end_col = to_position
+        is_capture = abs(end_row - start_row) == 2
 
         self.board[end_row][end_col] = self.board[start_row][start_col]
         self.board[start_row][start_col] = None
+
+        if is_capture:
+            mid_row = (start_row + end_row) // 2
+            mid_col = (start_col + end_col) // 2
+            self.board[mid_row][mid_col] = None
+
         self.current_player = "white" if self.current_player == "black" else "black"
