@@ -83,4 +83,21 @@ class Board:
             mid_col = (start_col + end_col) // 2
             self.board[mid_row][mid_col] = None
 
+        self._handle_king_promotion(to_position)
+        self._handle_winner()
         self.current_player = "white" if self.current_player == "black" else "black"
+
+    def _handle_king_promotion(self, end):
+        end_row, end_col = end
+        piece = self.board[end_row][end_col]
+        if piece == "b" and end_row == 7:
+            self.board[end_row][end_col] = "bK"
+        elif piece == "w" and end_row == 0:
+            self.board[end_row][end_col] = "wK"
+
+    def _handle_winner(self):
+        cells = [c for row in self.board for c in row if c is not None]
+        if not any(c in ("b", "bK") for c in cells):
+            self.winner = "white"
+        elif not any(c in ("w", "wK") for c in cells):
+            self.winner = "black"
